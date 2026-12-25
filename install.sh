@@ -8,6 +8,8 @@
 # Safe to run again: it only does what is missing.
 set -euo pipefail
 
+# Empty when this script is piped into bash.
+SELF="${BASH_SOURCE[0]:-}"
 REPO=https://github.com/CryptoLisboa/domus-media-stack.git
 
 say() { printf '\n== %s\n' "$*"; }
@@ -35,17 +37,18 @@ main() {
 
   say "Docker"
   if ! command -v docker >/dev/null; then
-    curl -fsSL https://get.docker.com -o /tmp/get-docker.sh
-    $sudo sh /tmp/get-docker.sh >/dev/null
+    local tmp
+    tmp="$(mktemp -d)"
+    curl -fsSL https://get.docker.com -o "$tmp/get-docker.sh"
+    $sudo sh "$tmp/get-docker.sh" >/dev/null
+    rm -rf "$tmp"
   fi
   $sudo docker compose version
   [ "$(id -u)" = 0 ] || $sudo usermod -aG docker "$USER"
 
   say "Files"
-  local here
-  here="$(cd "$(dirname "${BASH_SOURCE[0]:-/nowhere}")" 2>/dev/null && pwd || true)"
-  if [ -n "$here" ] && [ -f "$here/docker-compose.yml" ]; then
-    cd "$here"
+  if [ -n "$SELF" ] && [ -f "$SELF" ] && [ -f "$(dirname "$SELF")/scripts/init.py" ]; then
+    cd "$(dirname "$SELF")"
   else
     cd "$HOME"
     [ -d domus-media-stack ] || git clone -q "$REPO"

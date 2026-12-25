@@ -83,7 +83,8 @@ class App:
 
     def login(self, user, password):
         host = self.call("/config/host")
-        if host.get("username"):
+        if (host.get("username") and host["authenticationMethod"] == "forms"
+                and host["authenticationRequired"] == "enabled"):
             return print("kept    %s: login" % self.name)
         host.update(authenticationMethod="forms", authenticationRequired="enabled", username=user,
                     password=password, passwordConfirmation=password)
@@ -196,6 +197,10 @@ def jellyseerr(conf, arrs):
     app.wait("/settings/public")
     if app.call("/settings/public").get("mediaServerType") not in (1, 2, 3):
         return False
+    server = app.call("/settings/jellyfin")
+    if (server.get("ip"), server.get("port")) != ("jellyfin", 8096):
+        sys.exit("Jellyseerr is connected to another Jellyfin (%s), so it gets no keys. Was that you? If not, stop it, "
+                 "empty its config folder and sign in again with the URL: jellyfin" % server.get("ip"))
     for library in app.call("/settings/jellyfin/library/sync", {}, "POST"):
         if not library["enabled"]:
             app.call("/settings/jellyfin/library/" + library["id"], {"enabled": True}, "PUT")
@@ -277,6 +282,10 @@ def bazarr(conf):
         sys.exit("Bazarr did not answer. Look at: docker compose logs bazarr")
 
     now = call()
+    if not now["auth"]["type"]:
+        call([("settings-auth-type", "form"), ("settings-auth-username", conf["ADMIN_USER"]),
+              ("settings-auth-password", conf["ADMIN_PASSWORD"])])
+        print("added   Bazarr: login")
     if now["general"]["use_sonarr"] and now["general"]["use_radarr"]:
         print("kept    Bazarr: Sonarr, Radarr and languages")
         return now["general"]["enabled_providers"]
@@ -289,15 +298,13 @@ def bazarr(conf):
     fields = [("settings-general-use_sonarr", "true"), ("settings-general-use_radarr", "true"),
               ("settings-general-serie_default_enabled", "true"), ("settings-general-serie_default_profile", "1"),
               ("settings-general-movie_default_enabled", "true"), ("settings-general-movie_default_profile", "1"),
-              ("settings-auth-type", "form"), ("settings-auth-username", conf["ADMIN_USER"]),
-              ("settings-auth-password", conf["ADMIN_PASSWORD"]),
               ("languages-profiles", json.dumps([profile]))] + [("languages-enabled", code) for code in codes]
     fields += [("settings-general-enabled_providers", provider) for provider in providers]
     for name, port in (("sonarr", "8989"), ("radarr", "7878")):
         fields += [("settings-%s-ip" % name, name), ("settings-%s-port" % name, port),
                    ("settings-%s-ssl" % name, "false"), ("settings-%s-apikey" % name, conf[name.upper() + "_KEY"])]
     call(fields)
-    print("added   Bazarr: Sonarr, Radarr, login, subtitles in %s" % ", ".join(codes))
+    print("added   Bazarr: Sonarr, Radarr, subtitles in %s" % ", ".join(codes))
     return providers
 
 

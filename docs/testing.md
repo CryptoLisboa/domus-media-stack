@@ -13,7 +13,7 @@ This package, on 25 December 2026, with Docker on an Apple Silicon Mac (arm64):
 | A new film appears in Jellyfin by itself | Yes |
 | `configure.py` connects all apps, creates the logins and libraries, and finishes Jellyseerr | Yes, up to "All set". A second run changes nothing. |
 | Linking Jellyfin with the 6-digit code, and the Jellyseerr sign-in | Done in a browser, following the steps in the guide |
-| Adding a search site by name | Yes |
+| Adding a search site by name | Yes | | A real public-domain film, from search to appearing in Jellyfin | Yes, from Internet Archive | | The other apps refuse requests without a login or key | Yes |
 | `install.sh`, the one-line install, on a bare Debian 13 | Works from nothing to all nine apps connected. Tested on a throwaway machine (a container with its own system and Docker). |
 | The same machine after a restart, and a second run of `install.sh` | All apps came back by themselves. The second run changed nothing. |
 | The `.local` name service | Three names checked, in a Debian container |
