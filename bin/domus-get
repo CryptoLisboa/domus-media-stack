@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Find and download a movie or a TV season. No AI needed.
+#   domus-get movie "Night of the Living Dead" --year 1968
+#   domus-get tv "Some Show" -s 2
+#   domus-get status
+# From another computer:
+#   export DOMUS_HOST=user@machine            (needs an SSH key)
+#   export DOMUS_DIR=domus-media-stack        (folder on that machine)
+set -euo pipefail
+
+if [ -z "${DOMUS_HOST:-}" ]; then
+  self="${BASH_SOURCE[0]}"
+  while [ -L "$self" ]; do
+    link="$(readlink "$self")"
+    case "$link" in /*) self="$link" ;; *) self="$(dirname "$self")/$link" ;; esac
+  done
+  exec python3 "$(cd "$(dirname "$self")" && pwd)/domus-get.py" "$@"
+fi
+
+tty=(); [ -t 0 ] && tty=(-t)
+args=""
+for arg in "$@"; do args+=" $(printf '%q' "$arg")"; done
+exec ssh ${tty[@]+"${tty[@]}"} -o ConnectTimeout=8 "$DOMUS_HOST" \
+  "python3 $(printf '%q' "${DOMUS_DIR:-domus-media-stack}")/bin/domus-get.py$args"

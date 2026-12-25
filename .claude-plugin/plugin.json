@@ -1,0 +1,7 @@
+{
+  "name": "domus-media",
+  "description": "Set up, use and repair a home media stack: Jellyfin, Seerr, Sonarr, Radarr, Prowlarr, qBittorrent and Bazarr.",
+  "version": "1.0.0",
+  "author": { "name": "CryptoLisboa" },
+  "license": "MIT"
+}

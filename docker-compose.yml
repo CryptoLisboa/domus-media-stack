@@ -1,0 +1,141 @@
+name: media-stack
+
+# Every app that touches media mounts DATA_DIR at the same path (/data).
+# That is what lets Sonarr/Radarr hardlink instead of copy: one file on disk,
+# seeding from /data/downloads and playing from /data/library at the same time.
+
+x-common: &common
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+x-app-settings: &app-settings
+  PUID: ${PUID}
+  PGID: ${PGID}
+  UMASK: "002"
+  TZ: ${TZ}
+
+services:
+  jellyfin: # watch
+    <<: *common
+    image: jellyfin/jellyfin:10.11.8
+    container_name: jellyfin
+    user: "${PUID}:${PGID}"
+    ports: ["8096:8096"]
+    environment:
+      TZ: ${TZ}
+    volumes:
+      - ${CONFIG_DIR}/jellyfin:/config
+      - ${CONFIG_DIR}/jellyfin-cache:/cache
+      - ${DATA_DIR}/library:/data/library
+
+  jellyseerr: # request (the project is now called Seerr)
+    <<: *common
+    image: ghcr.io/seerr-team/seerr:v3.5.2
+    container_name: jellyseerr
+    user: "${PUID}:${PGID}"
+    init: true
+    ports: ["5055:5055"]
+    environment:
+      TZ: ${TZ}
+      PORT: "5055"
+    volumes:
+      - ${CONFIG_DIR}/jellyseerr:/app/config
+
+  sonarr: # TV
+    <<: *common
+    image: ghcr.io/hotio/sonarr:release
+    container_name: sonarr
+    ports: ["8989:8989"]
+    environment:
+      <<: *app-settings
+      SONARR__AUTH__APIKEY: ${SONARR_KEY}
+    volumes:
+      - ${CONFIG_DIR}/sonarr:/config
+      - ${DATA_DIR}:/data
+
+  radarr: # movies
+    <<: *common
+    image: ghcr.io/hotio/radarr:release
+    container_name: radarr
+    ports: ["7878:7878"]
+    environment:
+      <<: *app-settings
+      RADARR__AUTH__APIKEY: ${RADARR_KEY}
+    volumes:
+      - ${CONFIG_DIR}/radarr:/config
+      - ${DATA_DIR}:/data
+
+  prowlarr: # search sites, pushed to Sonarr and Radarr
+    <<: *common
+    image: ghcr.io/hotio/prowlarr:release
+    container_name: prowlarr
+    ports: ["9696:9696"]
+    environment:
+      <<: *app-settings
+      PROWLARR__AUTH__APIKEY: ${PROWLARR_KEY}
+    volumes:
+      - ${CONFIG_DIR}/prowlarr:/config
+
+  flaresolverr: # helps Prowlarr with sites behind a browser check
+    <<: *common
+    image: ghcr.io/flaresolverr/flaresolverr:v3.4.6
+    container_name: flaresolverr
+    environment:
+      TZ: ${TZ}
+      LOG_LEVEL: info
+
+  qbittorrent: # downloads
+    <<: *common
+    image: ghcr.io/hotio/qbittorrent:release
+    container_name: qbittorrent
+    ports:
+      - "8080:8080"
+      - "6881:6881/tcp"
+      - "6881:6881/udp"
+    environment:
+      <<: *app-settings
+      WEBUI_PORTS: "8080/tcp"
+    volumes:
+      - ${CONFIG_DIR}/qbittorrent:/config
+      - ${DATA_DIR}:/data
+
+  bazarr: # subtitles
+    <<: *common
+    image: ghcr.io/hotio/bazarr:release
+    container_name: bazarr
+    ports: ["6767:6767"]
+    environment:
+      <<: *app-settings
+    volumes:
+      - ${CONFIG_DIR}/bazarr:/config
+      - ${DATA_DIR}:/data
+
+  caddy: # http://jellyfin.local instead of http://<ip>:8096
+    <<: *common
+    image: caddy:2-alpine
+    container_name: caddy
+    ports: ["80:80"]
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${CONFIG_DIR}/caddy:/data
+
+  # Optional ad-blocking DNS: docker compose --profile dns up -d
+  pihole:
+    <<: *common
+    profiles: ["dns"]
+    image: pihole/pihole:2026.04.1
+    container_name: pihole
+    network_mode: host
+    cap_add: ["SYS_NICE"]
+    environment:
+      TZ: ${TZ}
+      FTLCONF_webserver_api_password: ${PIHOLE_PASSWORD}
+      FTLCONF_webserver_port: "8081"
+      FTLCONF_dns_listeningMode: "ALL"
+      FTLCONF_dns_upstreams: "1.1.1.1;9.9.9.9"
+    volumes:
+      - ${CONFIG_DIR}/pihole:/etc/pihole

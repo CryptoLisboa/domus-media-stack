@@ -1,0 +1,11 @@
+{
+  "name": "domus-media-stack",
+  "owner": { "name": "CryptoLisboa" },
+  "plugins": [
+    {
+      "name": "domus-media",
+      "description": "Set up, use and repair a home media stack: Jellyfin, Seerr, Sonarr, Radarr, Prowlarr, qBittorrent and Bazarr.",
+      "source": "./"
+    }
+  ]
+}

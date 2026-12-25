@@ -1,0 +1,32 @@
+# Plain HTTP on the home network only. Do not forward port 80 on your router.
+{
+	auto_https off
+}
+
+http://jellyfin.local {
+	reverse_proxy jellyfin:8096
+}
+
+http://jellyseerr.local {
+	reverse_proxy jellyseerr:5055
+}
+
+http://sonarr.local {
+	reverse_proxy sonarr:8989
+}
+
+http://radarr.local {
+	reverse_proxy radarr:7878
+}
+
+http://prowlarr.local {
+	reverse_proxy prowlarr:9696
+}
+
+http://qbittorrent.local {
+	reverse_proxy qbittorrent:8080
+}
+
+http://bazarr.local {
+	reverse_proxy bazarr:6767
+}
