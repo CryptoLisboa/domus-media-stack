@@ -17,45 +17,61 @@ A home media server for a Raspberry Pi (or any Linux box with Docker): request a
 Also included:
 
 - **`bin/domus-get`**: find and download a title from the terminal. No AI needed.
-- **`scripts/configure.py`**: connects the apps to each other, so you skip most of the settings pages.
+- **`install.sh`** and **`scripts/configure.py`**: install everything and connect the apps to each other, so you skip the settings pages.
 - **`skills/`**: skills for Claude Code (or any agent that reads `SKILL.md`) to run and repair the stack.
 - **`docs/lessons.md`**: what broke for us, why, and the fix.
 
-## Set up
+## Set it up without knowing anything about tech
 
-You need a 64-bit system with Docker, Docker Compose and Python 3. On a Pi: a Pi 4 or 5 with 64-bit Raspberry Pi OS, and preferably an external disk.
+An AI agent does the work and tells you what to click. You need:
 
-```bash
-git clone https://github.com/CryptoLisboa/domus-media-stack.git
-cd domus-media-stack
-python3 scripts/init.py
-docker compose up -d
-python3 scripts/configure.py
+- **A computer that can stay on.** A Raspberry Pi 4 or 5 is ideal. A Linux computer, Mac or Windows PC works too.
+- **An AI agent that can run commands on your computer.** For example the [Claude desktop app](https://code.claude.com/docs/en/desktop-quickstart) (needs a paid plan): install it, open the **Code** tab, and choose your home folder.
+- **About an hour**, most of it waiting.
+
+Then copy this, paste it into the agent, and answer its questions:
+
+```text
+Set up a home media server for me with this project:
+https://github.com/CryptoLisboa/domus-media-stack
+
+I know nothing about tech, so please guide me through all of it.
+
+1. Download the project into a folder called domus-media-stack in my home
+   folder. If git is not installed, install it or download the ZIP instead.
+2. Read AGENTS.md and skills/media-setup/SKILL.md in that folder and follow
+   them from start to finish.
+3. Install whatever is missing yourself. Run the commands yourself. Only ask
+   me for things you cannot do, such as clicking something, plugging something
+   in, choosing something or typing a password.
+4. Give me one step at a time, in simple words, and wait for my answer.
+5. Ask me before you delete or erase anything.
+6. You are done when I have watched a film on my own screen.
+
+If we get interrupted, read my-setup.md in that folder and continue from there.
 ```
 
-`init.py` creates `.env` with fresh keys and passwords. To keep media on another disk or change the time zone, edit `.env` before `docker compose up -d`, then run `init.py` once more so it creates the folders there.
+If the conversation stops halfway, open a new one and paste the same text. It picks up where you left off.
 
-Then, once, in the browser. Replace `<ip>` with the machine's address (`hostname -I`):
+## Set it up yourself
 
-1. **Sonarr, Radarr, Prowlarr** (`http://<ip>:8989`, `:7878`, `:9696`): each asks you to create a login.
-2. **Prowlarr → Indexers**: add the search sites you want to use. They reach Sonarr and Radarr by themselves. If a site needs FlareSolverr, give it the tag `flaresolverr`.
-3. **Jellyfin** (`:8096`): create your user, then add two libraries: Movies → `/data/library/movies`, Shows → `/data/library/tv`.
-4. **Jellyfin → Dashboard → API Keys**: create a key, put it in `.env` as `JELLYFIN_API_KEY`, and run `python3 scripts/configure.py` again. New downloads now show up by themselves.
-5. **Jellyseerr** (`:5055`): sign in with Jellyfin, using `http://jellyfin:8096` as its address. Add Sonarr (host `sonarr`, port 8989) and Radarr (host `radarr`, port 7878) with the keys from `.env`, and choose the `Efficient 1080p` profile.
-6. **Bazarr** (`:6767`): connect Sonarr and Radarr the same way, pick your languages, add a subtitle provider. Set a login under Settings → General.
-
-The qBittorrent login is in `.env`.
-
-### Names instead of numbers
-
-`http://jellyfin.local` works after this, on Raspberry Pi OS, Debian or Ubuntu:
+On a Raspberry Pi (64-bit Raspberry Pi OS), Debian or Ubuntu, one line installs everything, Docker included. You can read [`install.sh`](install.sh) first.
 
 ```bash
-sudo apt install -y avahi-daemon avahi-utils
-sudo install -m 755 scripts/mdns/media-mdns-publish /usr/local/bin/
-sudo install -m 644 scripts/mdns/media-mdns.service /etc/systemd/system/
-sudo systemctl enable --now media-mdns
+curl -fsSL https://raw.githubusercontent.com/CryptoLisboa/domus-media-stack/main/install.sh | SUBTITLE_LANGUAGES=en bash
 ```
+
+To keep films on another disk, add `DATA_DIR=/mnt/disk/media` before `bash`. On a Mac or Windows, see [this guide](skills/media-setup/references/mac-windows.md).
+
+Then, with the machine's address in place of `<ip>`:
+
+1. **Jellyfin** (`http://<ip>:8096`): create your account. Skip the library page.
+2. In the `domus-media-stack` folder, run `python3 scripts/configure.py jellyfin` and type the code it shows in Jellyfin, under the person icon > **Quick Connect**.
+3. **Jellyseerr** (`http://<ip>:5055`): choose Jellyfin, enter `jellyfin` as its URL and `8096` as the port, and sign in with your Jellyfin account. Stop after signing in.
+4. Add the search sites you want: `python3 scripts/configure.py site "<name>"`. For sites that need an account, use Prowlarr (`:9696`) > Indexers.
+5. Run `python3 scripts/configure.py`. It says "All set", or what is still missing.
+
+Sonarr, Radarr, Prowlarr, Bazarr and qBittorrent share one login: `ADMIN_USER` and `ADMIN_PASSWORD` in `.env`.
 
 Use `http://`, not `https://`. The spelling is `jellyseerr`, with two e's and two r's.
 
@@ -82,14 +98,16 @@ To run it from your laptop, clone the repo there too and set `DOMUS_HOST=user@<i
 
 ## Use it with an AI agent
 
-In Claude Code:
+Open the agent in this folder and ask for things in plain words: "get season 2 of …", "why is this stuck?", "delete that film and free the space". [`AGENTS.md`](AGENTS.md) points it to the right skill.
+
+To have the skills in every folder, in Claude Code:
 
 ```
 /plugin marketplace add CryptoLisboa/domus-media-stack
 /plugin install domus-media@domus-media-stack
 ```
 
-Then ask for things in plain words: "get season 2 of …", "why is this stuck?", "delete that film and free the space". The skills assume the agent runs in this folder on the server, or can reach the server over SSH.
+The skills assume the agent runs in this folder on the server, or can reach the server over SSH.
 
 ## Keep it safe
 

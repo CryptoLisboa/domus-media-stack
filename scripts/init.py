@@ -2,6 +2,7 @@
 """First run: create .env with fresh keys, the folders, and a qBittorrent login.
 
 Safe to run again: existing files and values are kept.
+DATA_DIR, CONFIG_DIR, TZ and SUBTITLE_LANGUAGES can be set in the environment before the first run.
 """
 import base64
 import hashlib
@@ -11,6 +12,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SETTINGS = ROOT / ".env"
+
+
+def time_zone(default):
+    place = os.path.realpath("/etc/localtime").partition("zoneinfo/")[2]
+    return place if "/" in place else default
 
 
 def make_settings():
@@ -26,6 +32,8 @@ def make_settings():
                 value = os.environ.get("SUDO_UID") or str(os.getuid() or 1000)
             elif name == "PGID":
                 value = os.environ.get("SUDO_GID") or str(os.getgid() or 1000)
+            elif name in ("DATA_DIR", "CONFIG_DIR", "TZ", "SUBTITLE_LANGUAGES"):
+                value = os.environ.get(name) or (time_zone(value) if name == "TZ" else value)
         lines.append(name + sep + value)
     SETTINGS.touch(mode=0o600)
     SETTINGS.write_text("\n".join(lines) + "\n")
@@ -52,7 +60,7 @@ def qbittorrent_login(folder, user, password):
         "[BitTorrent]\nSession\\DefaultSavePath=/data/downloads\nSession\\Port=6881\n\n"
         "[Preferences]\nWebUI\\Port=8080\nWebUI\\Username=%s\n"
         'WebUI\\Password_PBKDF2="@ByteArray(%s)"\n' % (user, encoded))
-    print("created qBittorrent login (user and password are in .env)")
+    print("created login (ADMIN_USER and ADMIN_PASSWORD in .env)")
 
 
 def main():
@@ -65,7 +73,7 @@ def main():
     folders = [data / "downloads", data / "library" / "movies", data / "library" / "tv"]
     for folder in folders + [config / app for app in apps]:
         folder.mkdir(parents=True, exist_ok=True)
-    qbittorrent_login(config / "qbittorrent", conf["QBITTORRENT_USER"], conf["QBITTORRENT_PASSWORD"])
+    qbittorrent_login(config / "qbittorrent", conf["ADMIN_USER"], conf["ADMIN_PASSWORD"])
     if os.getuid() == 0:
         # Only what this script made. Never walk DATA_DIR: it may be an existing disk.
         made = [SETTINGS, data, config, data / "library"] + folders + [config / app for app in apps]

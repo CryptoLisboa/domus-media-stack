@@ -11,14 +11,19 @@ This package, on 25 December 2026, with Docker on an Apple Silicon Mac (arm64):
 | `domus-get`: search, pick, download, import | Works, using a small test site that served one blank film |
 | Import uses a hardlink | Yes, one file under two names |
 | A new film appears in Jellyfin by itself | Yes |
+| `configure.py` connects all apps, creates the logins and libraries, and finishes Jellyseerr | Yes, up to "All set". A second run changes nothing. |
+| Linking Jellyfin with the 6-digit code, and the Jellyseerr sign-in | Done in a browser, following the steps in the guide |
+| Adding a search site by name | Yes |
+| `install.sh`, the one-line install, on a bare Debian 13 | Works from nothing to all nine apps connected. Tested on a throwaway machine (a container with its own system and Docker). |
+| The same machine after a restart, and a second run of `install.sh` | All apps came back by themselves. The second run changed nothing. |
+| The `.local` name service | Three names checked, in a Debian container |
 
 Not tested in this form:
 
-- A fresh install on a Raspberry Pi. Our own Pi runs the same apps, but with a different folder layout and host networking.
+- A fresh install on a Raspberry Pi, from writing the card to the first film. Our own Pi runs the same apps, but with a different folder layout and host networking.
+- Windows, and the second disk guide.
 - The TV path from search to import. It uses the same code as movies, plus unit tests for season matching.
-- The `.local` name service, after it was shortened for this repo.
 - The Pi-hole profile, and running `domus-get` from another computer with `DOMUS_HOST`.
-- The browser steps for Jellyseerr and Bazarr.
 
 Tests for the release matching:
 

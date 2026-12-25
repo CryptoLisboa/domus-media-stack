@@ -42,6 +42,7 @@ services:
     environment:
       TZ: ${TZ}
       PORT: "5055"
+      API_KEY: ${JELLYSEERR_KEY}
     volumes:
       - ${CONFIG_DIR}/jellyseerr:/app/config
 

@@ -70,6 +70,9 @@ class HiddenIsReported(unittest.TestCase):
             self.assertEqual(reason(title), why, title)
         self.assertEqual(reason("Title 2019 1080p", size=9e9), "too big")
         self.assertEqual(reason("Title 2019 1080p", size=0), "size unknown")
+        self.assertEqual(reason("Title 2019 1080p Trailer"), "trailer")
+        self.assertEqual(reason("Title 2019 1080p", size=5e6), "too small to be real")
+        self.assertIsNone(reason("Title S01E01 720p", size=9e7, season=1))
         self.assertEqual(reason("Title 2019 1080p", seeders=0), "too few seeders")
 
     def test_any_quality_keeps_size_limit(self):
@@ -110,6 +113,16 @@ class Searching(unittest.TestCase):
         full, _, _ = self.run_with(lambda path: [{"title": "T%d" % n, "size": 1} for n in range(
             get.WINDOW if "indexerIds=2&" in path else 3)])
         self.assertEqual(full, {2: "Two"})
+
+    def test_slow_site_stops_early(self):
+        old, clock = get.time, iter(range(0, 9000, 40))
+        get.time = types.SimpleNamespace(monotonic=lambda: next(clock))
+        asked = []
+        try:
+            self.run_with(lambda path: asked.append(path) or [{"title": "T", "size": 1}])
+        finally:
+            get.time = old
+        self.assertLess(len(asked), 6)
 
     def test_plan_uses_plain_words(self):
         broad, _, _ = get.search_plan("movie", ["Dune: Part Three"], [2026, 2025, 2027], None, [])

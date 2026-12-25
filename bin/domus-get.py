@@ -41,6 +41,7 @@ DEFAULT_MAX_GB = {"movie": 8.0, "tv": 20.0}
 
 CINEMA = re.compile(r"\b(cam|camrip|hdcam|hqcam|ts|hdts|telesync|telecine|tc|hdtc|screener|scr|dvdscr)\b")
 UHD = re.compile(r"\b(2160p|4k|uhd)\b")
+TRAILER = re.compile(r"\b(trailer|teaser)\b", re.I)
 REMUX = re.compile(r"\b(bd)?remux\b")
 AUDIO = re.compile(r"\b(soundtrack|ost|mp3|audiobook|epub|mobi)\b")
 FOREIGN_ONLY = re.compile(r"\b(vostfr|truefrench|french|vff|subfrench|rus|german|latino)\b", re.I)
@@ -158,6 +159,7 @@ def find_media(kind, args):
 
 # ---------- searching ----------
 
+SLOW_SITE = 60  # seconds
 WINDOW = 40  # a site that returned fewer than this showed everything it has for that query
 
 
@@ -186,11 +188,16 @@ def run_searches(queries, sites, results, failures):
     together only wait in its queue until they time out and look like "no results".
     """
     def one_site(site):
-        found, failed, overflow = [], 0, False
-        for query in queries:
+        found, failed, overflow, started = [], 0, False, time.monotonic()
+        for asked, query in enumerate(queries):
+            # Some sites need 40 s per answer. The most telling wordings come first, so stop there.
+            spent = time.monotonic() - started
+            if found and spent > SLOW_SITE and spent / asked > 15:
+                print("  %s is slow: used %d of %d wordings" % (sites[site], asked, len(queries)), flush=True)
+                return site, found, failed, False
             url = "/search?query=%s&indexerIds=%d&type=search&limit=100" % (urllib.parse.quote(query), site)
             try:
-                hits = api(PROWLARR, url, "PROWLARR_KEY", timeout=60) or []
+                hits = api(PROWLARR, url, "PROWLARR_KEY", timeout=100) or []
             except Exception:
                 failed += 1
                 if failed >= 2:  # the site is down: do not make the user wait for the rest
@@ -276,6 +283,8 @@ def hidden_reason(hit, args, names, limit_gb):
     rest = after_title(title, names)
     if AUDIO.search(rest):
         return "audio or book"
+    if TRAILER.search(rest):
+        return "trailer"
     if not (hit.get("downloadUrl") or hit.get("magnetUrl")):
         return "no download link"
     if not args.any_quality:
@@ -289,6 +298,8 @@ def hidden_reason(hit, args, names, limit_gb):
         return "no English"
     if not hit.get("size"):
         return "size unknown"  # cannot be checked against free space
+    if gigabytes(hit["size"]) < (0.04 if getattr(args, "season", None) else 0.2):
+        return "too small to be real"  # spam on open sites: links and PDFs named like the film
     if gigabytes(hit["size"]) > limit_gb:
         return "too big"
     if (hit.get("seeders") or 0) < args.min_seeders:
@@ -423,8 +434,8 @@ def ensure_series(picked, existing, season):
 
 def qbit():
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-    login = urllib.parse.urlencode({"username": ENV["QBITTORRENT_USER"],
-                                    "password": ENV["QBITTORRENT_PASSWORD"]}).encode()
+    login = urllib.parse.urlencode({"username": ENV["ADMIN_USER"],
+                                    "password": ENV["ADMIN_PASSWORD"]}).encode()
     opener.open(QBIT + "/auth/login", login, timeout=20).read()
     return opener
 
